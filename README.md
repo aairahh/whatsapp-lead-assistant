@@ -2,7 +2,7 @@
 
 An n8n workflow that reads property enquiries, scores each buyer and prepares the right reply.
 
-**Demo video of the live system (38 seconds):** https://drive.google.com/file/d/1YcxQ-0dS91QHq7CIGwHlXfsqpVXJwZ1Z/view
+**Recording of the live workflows (57 seconds):** https://drive.google.com/file/d/1QkWl4fH8sqKmU0Cq-NaUB4GLeeg2d5Y2/view
 
 ## How it works
 
