@@ -1,0 +1,34 @@
+{
+  "id": "demoAssistant001",
+  "name": "WhatsApp lead assistant (demo)",
+  "nodes": [
+    {"id": "note", "name": "Note", "type": "n8n-nodes-base.stickyNote", "typeVersion": 1, "position": [-40, -200], "parameters": {"content": "## Demo with made-up messages\nNo account needed. To go live, replace **Sample messages** with a WhatsApp trigger, **Read details** with a language model, and **Save lead** with your CRM.", "width": 420, "height": 160}},
+    {"id": "run-demo", "name": "Run demo", "type": "n8n-nodes-base.manualTrigger", "typeVersion": 1, "position": [0, 0], "parameters": {}},
+    {"id": "sample-messages", "name": "Sample messages", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [200, 0], "parameters": {"jsCode": "return [\n  { id: 'm1', type: 'message', phone: '910000000001', text: 'Looking for a 2 BHK, budget 80 lakh. Can I visit this weekend?' },\n  { id: 'm2', type: 'message', phone: '910000000002', text: 'Is a 3 BHK available? Budget is 1.2 crore' },\n  { id: 'm3', type: 'message', phone: '910000000003', text: 'Hello' },\n  { id: 'm1', type: 'message', phone: '910000000001', text: 'Looking for a 2 BHK, budget 80 lakh. Can I visit this weekend?' },\n  { id: 's1', type: 'status', phone: '910000000002', text: '' },\n  { id: 'm4', type: 'message', phone: '910000000004', text: 'STOP' },\n].map((json) => ({ json }));"}},
+    {"id": "is-it-a-message", "name": "Is it a message?", "type": "n8n-nodes-base.if", "typeVersion": 2.2, "position": [400, 0], "parameters": {"conditions": {"options": {"caseSensitive": true, "typeValidation": "strict", "version": 2}, "combinator": "and", "conditions": [{"id": "1", "leftValue": "={{ $json.type === 'message' }}", "rightValue": true, "operator": {"type": "boolean", "operation": "true", "singleValue": true}}]}}},
+    {"id": "skip-repeats", "name": "Skip repeats", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [600, 0], "parameters": {"jsCode": "// WhatsApp can deliver the same message twice, so keep each id once.\nconst seen = new Set();\nreturn $input.all().filter(({ json }) => !seen.has(json.id) && seen.add(json.id));"}},
+    {"id": "read-details", "name": "Read details", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [800, 0], "parameters": {"jsCode": "// Rules stand in for the language model, so the demo runs without a key.\nreturn $input.all().map(({ json }) => {\n  const text = json.text.toLowerCase();\n  const home = text.match(/(\\d)\\s*bhk/);\n  const money = text.match(/([\\d.]+)\\s*(lakh|crore)/);\n  return { json: { ...json,\n    optedOut: text.trim() === 'stop',\n    home: home ? home[1] + ' BHK' : null,\n    budgetLakh: money ? Number(money[1]) * (money[2] === 'crore' ? 100 : 1) : null,\n    wantsVisit: /visit|see the/.test(text) } };\n});"}},
+    {"id": "score-lead", "name": "Score lead", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [1000, 0], "parameters": {"jsCode": "// Points are simple on purpose, so the sales team can see why a lead is hot.\nreturn $input.all().map(({ json }) => {\n  const reasons = [];\n  let score = 20;\n  if (json.home) { score += 20; reasons.push('home size given'); }\n  if (json.budgetLakh) { score += 20; reasons.push('budget given'); }\n  if (json.wantsVisit) { score += 20; reasons.push('wants a visit'); }\n  const level = json.optedOut ? 'OPTED_OUT' : score >= 80 ? 'HOT' : score >= 60 ? 'WARM' : 'COLD';\n  return { json: { ...json, score, level, reasons } };\n});"}},
+    {"id": "route-by-level", "name": "Route by level", "type": "n8n-nodes-base.switch", "typeVersion": 3.2, "position": [1200, 0], "parameters": {"mode": "expression", "numberOutputs": 4, "output": "={{ ['HOT', 'WARM', 'COLD', 'OPTED_OUT'].indexOf($json.level) }}"}},
+    {"id": "hot-reply-and-alert", "name": "Hot reply and alert", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [1420, -240], "parameters": {"jsCode": "return $input.all().map(({ json }) => ({ json: { ...json, reply: 'Thank you. Which day suits you for a visit?', alertOwner: true } }));"}},
+    {"id": "warm-reply", "name": "Warm reply", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [1420, -80], "parameters": {"jsCode": "return $input.all().map(({ json }) => ({ json: { ...json, reply: 'Thank you. Would you like to book a site visit?', alertOwner: false } }));"}},
+    {"id": "cold-reply", "name": "Cold reply", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [1420, 80], "parameters": {"jsCode": "return $input.all().map(({ json }) => ({ json: { ...json, reply: 'Hello. What size of home and budget do you have in mind?', alertOwner: false } }));"}},
+    {"id": "stop-messages", "name": "Stop messages", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [1420, 240], "parameters": {"jsCode": "return $input.all().map(({ json }) => ({ json: { ...json, reply: null, alertOwner: false } }));"}},
+    {"id": "save-lead", "name": "Save lead", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [1660, 0], "parameters": {"jsCode": "return $input.all().map(({ json }) => ({ json: {\n  phone: json.phone, level: json.level, score: json.score, reasons: json.reasons.join(', '),\n  reply: json.reply, alertOwner: json.alertOwner, delivery: json.reply ? 'simulated' : 'not_sent' } }));"}}
+  ],
+  "connections": {
+    "Run demo": {"main": [[{"node": "Sample messages", "type": "main", "index": 0}]]},
+    "Sample messages": {"main": [[{"node": "Is it a message?", "type": "main", "index": 0}]]},
+    "Is it a message?": {"main": [[{"node": "Skip repeats", "type": "main", "index": 0}], []]},
+    "Skip repeats": {"main": [[{"node": "Read details", "type": "main", "index": 0}]]},
+    "Read details": {"main": [[{"node": "Score lead", "type": "main", "index": 0}]]},
+    "Score lead": {"main": [[{"node": "Route by level", "type": "main", "index": 0}]]},
+    "Route by level": {"main": [[{"node": "Hot reply and alert", "type": "main", "index": 0}], [{"node": "Warm reply", "type": "main", "index": 0}], [{"node": "Cold reply", "type": "main", "index": 0}], [{"node": "Stop messages", "type": "main", "index": 0}]]},
+    "Hot reply and alert": {"main": [[{"node": "Save lead", "type": "main", "index": 0}]]},
+    "Warm reply": {"main": [[{"node": "Save lead", "type": "main", "index": 0}]]},
+    "Cold reply": {"main": [[{"node": "Save lead", "type": "main", "index": 0}]]},
+    "Stop messages": {"main": [[{"node": "Save lead", "type": "main", "index": 0}]]}
+  },
+  "settings": {"executionOrder": "v1"},
+  "active": false
+}
