@@ -34,6 +34,19 @@ The demo sends six test events through the workflow. One repeat and one delivery
 - Leads from WhatsApp, Meta forms and Google forms are turned into one format in the live system, so a new source does not change the rest.
 - Follow-ups, site visits, the CRM API and error alerts run as separate workflows, so each can be changed and tested alone.
 
+## Code
+
+| File | What it does |
+| --- | --- |
+| [workflow.json](workflow.json) | The n8n workflow, ready to import |
+| [lead_assistant.py](lead_assistant.py) | The same steps in Python |
+| [test_lead_assistant.py](test_lead_assistant.py) | Tests |
+
+```bash
+python lead_assistant.py
+python -m unittest
+```
+
 ## Try it
 
 1. In n8n, create a workflow and choose **Import from file**.
